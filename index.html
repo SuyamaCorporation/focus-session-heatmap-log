@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>集中セッション ヒートマップログ</title>
+<script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-900 text-slate-100 min-h-screen">
+<header class="p-4 border-b border-slate-700">
+  <h1 class="text-xl font-bold">集中セッション ヒートマップログ</h1>
+  <p class="text-sm text-slate-400">ポモドーロ完了記録 → 月次ヒートマップ・連続日数</p>
+</header>
+<main class="p-4 max-w-4xl mx-auto space-y-4">
+  <section class="bg-slate-800 rounded p-4 space-y-2">
+    <div class="flex gap-3 flex-wrap items-center">
+      <button id="add1" class="px-3 py-1 bg-emerald-600 rounded">+1 セッション</button>
+      <button id="add4" class="px-3 py-1 bg-sky-600 rounded">+4 セッション</button>
+      <button id="sub" class="px-3 py-1 bg-red-600 rounded">-1</button>
+      <label>日付 <input id="date" type="date" class="bg-slate-900 border border-slate-700 rounded p-1"></label>
+    </div>
+    <div class="text-sm text-slate-400">今日: <span id="today">0</span> セッション / 連続日数: <span id="streak">0</span> / 累計: <span id="total">0</span></div>
+  </section>
+  <section class="bg-slate-800 rounded p-4">
+    <h2 class="font-bold mb-2">過去365日ヒートマップ</h2>
+    <div id="heat" class="grid gap-1" style="grid-template-columns:repeat(53,minmax(0,1fr))"></div>
+    <div class="flex justify-end gap-1 text-xs mt-2">
+      <span>少ない</span>
+      <div class="w-3 h-3 bg-slate-700"></div>
+      <div class="w-3 h-3 bg-green-900"></div>
+      <div class="w-3 h-3 bg-green-700"></div>
+      <div class="w-3 h-3 bg-green-500"></div>
+      <div class="w-3 h-3 bg-green-300"></div>
+      <span>多い</span>
+    </div>
+  </section>
+  <section class="bg-slate-800 rounded p-4">
+    <button id="clear" class="px-3 py-1 bg-red-800 rounded text-sm">全データ削除</button>
+    <button id="exp" class="ml-2 px-3 py-1 bg-yellow-600 rounded text-sm">JSONエクスポート</button>
+  </section>
+</main>
+<script>
+const K='focus-session-heatmap-log';
+let data=JSON.parse(localStorage.getItem(K)||'{}');
+function iso(d){return d.toISOString().slice(0,10);}
+const today=iso(new Date());
+document.getElementById('date').value=today;
+function save(){localStorage.setItem(K,JSON.stringify(data));render();}
+function render(){
+  const dt=document.getElementById('date').value;
+  document.getElementById('today').textContent=data[dt]||0;
+  let total=0;for(const k in data)total+=data[k];document.getElementById('total').textContent=total;
+  // Streak
+  let s=0;let cur=new Date();while(true){const k=iso(cur);if(data[k]&&data[k]>0){s++;cur.setDate(cur.getDate()-1);}else break;}
+  document.getElementById('streak').textContent=s;
+  // Heatmap
+  const heat=document.getElementById('heat');heat.innerHTML='';
+  const now=new Date();const start=new Date(now);start.setDate(start.getDate()-364);
+  const cells=[];
+  for(let i=0;i<365;i++){const d=new Date(start);d.setDate(start.getDate()+i);const c=data[iso(d)]||0;
+    let cls='bg-slate-700';if(c>=8)cls='bg-green-300';else if(c>=5)cls='bg-green-500';else if(c>=3)cls='bg-green-700';else if(c>=1)cls='bg-green-900';
+    cells.push(`<div class="w-full aspect-square ${cls} rounded-sm" title="${iso(d)}: ${c}"></div>`);}
+  heat.innerHTML=cells.join('');
+}
+document.getElementById('add1').onclick=()=>{const dt=document.getElementById('date').value;data[dt]=(data[dt]||0)+1;save();};
+document.getElementById('add4').onclick=()=>{const dt=document.getElementById('date').value;data[dt]=(data[dt]||0)+4;save();};
+document.getElementById('sub').onclick=()=>{const dt=document.getElementById('date').value;data[dt]=Math.max(0,(data[dt]||0)-1);save();};
+document.getElementById('date').onchange=render;
+document.getElementById('clear').onclick=()=>{if(confirm('全データを削除しますか？')){data={};save();}};
+document.getElementById('exp').onclick=()=>{const b=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});const u=URL.createObjectURL(b);const a=document.createElement('a');a.href=u;a.download='focus-log.json';a.click();};
+render();
+</script>
+</body>
+</html>
